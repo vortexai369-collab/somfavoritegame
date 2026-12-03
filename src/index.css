@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-sans: 'Outfit', 'Noto Sans KR', system-ui, -apple-system, sans-serif;
+    --font-serif-num: 'Fraunces', Georgia, serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #0e1117;
+    color: #f1f5f9;
+    margin: 0;
+  }
+}
+
+.font-numeral {
+  font-family: var(--font-serif-num);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.font-metric {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tactile architectural stone surface for the game board frame */
+.board-stone {
+  background-color: #cbd2dc;
+  background-image:
+    radial-gradient(rgba(15, 23, 42, 0.05) 1px, transparent 0),
+    radial-gradient(rgba(255, 255, 255, 0.35) 1px, transparent 0);
+  background-size: 16px 16px;
+  background-position: 0 0, 8px 8px;
+}
+
+/* Subtle paper tile texture */
+.tile-ivory {
+  background: linear-gradient(180deg, #f8fafc 0%, #eff3f8 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

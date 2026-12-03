@@ -1,0 +1,6 @@
+{
+  "name": "네모 세기 — 타깃 넘버 퍼즐 & 랭킹",
+  "description": "격자 판에서 합이 타깃 넘버가 되는 네모의 개수를 찾는 논리 퍼즐 게임. 연습 모드, 다양한 퀴즈 모드, 실시간 랭킹 시스템을 지원합니다.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,190 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private player profile storing public display nickname and personal best scores without exposing PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nickname": {
+          "type": "string",
+          "description": "Player display nickname shown on the leaderboard",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "bestSpeedScore": {
+          "type": "number",
+          "description": "Personal best score in Speed Quiz mode"
+        },
+        "bestTimeAttackScore": {
+          "type": "number",
+          "description": "Personal best score in Time Attack mode"
+        },
+        "bestSurvivalScore": {
+          "type": "number",
+          "description": "Personal best score in Survival mode"
+        },
+        "totalSolved": {
+          "type": "number",
+          "description": "Cumulative puzzles solved across quiz runs"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of profile creation"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update"
+        }
+      },
+      "required": [
+        "uid",
+        "nickname",
+        "bestSpeedScore",
+        "bestTimeAttackScore",
+        "bestSurvivalScore",
+        "totalSolved",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserRunRecord": {
+      "title": "UserRunRecord",
+      "description": "Immutable personal quiz run history record belonging to a user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["speed", "timeAttack", "survival"],
+          "description": "Quiz mode played"
+        },
+        "score": {
+          "type": "number",
+          "description": "Total quiz score earned"
+        },
+        "solvedCount": {
+          "type": "number",
+          "description": "Number of puzzles solved in the run"
+        },
+        "accuracy": {
+          "type": "number",
+          "description": "Accuracy percentage from 0 to 100"
+        },
+        "elapsedMs": {
+          "type": "number",
+          "description": "Total elapsed time in milliseconds"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of run completion"
+        }
+      },
+      "required": [
+        "uid",
+        "mode",
+        "score",
+        "solvedCount",
+        "accuracy",
+        "elapsedMs",
+        "createdAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public personal-best leaderboard entry per player and quiz mode (deterministic ID: {uid}_{mode}).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nickname": {
+          "type": "string",
+          "description": "Public player nickname",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["speed", "timeAttack", "survival"],
+          "description": "Quiz mode category"
+        },
+        "score": {
+          "type": "number",
+          "description": "Best score achieved in this mode"
+        },
+        "solvedCount": {
+          "type": "number",
+          "description": "Solved puzzle count for the best score run"
+        },
+        "accuracy": {
+          "type": "number",
+          "description": "Accuracy percentage (0-100)"
+        },
+        "elapsedMs": {
+          "type": "number",
+          "description": "Elapsed time in milliseconds (tie-breaker)"
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Explicit public visibility flag for secure list queries"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when record was first created"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest personal best or nickname update"
+        }
+      },
+      "required": [
+        "uid",
+        "nickname",
+        "mode",
+        "score",
+        "solvedCount",
+        "accuracy",
+        "elapsedMs",
+        "isPublic",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile document keyed by Firebase Auth UID."
+    },
+    "/users/{userId}/runs/{runId}": {
+      "schema": { "$ref": "#/entities/UserRunRecord" },
+      "description": "Owner-only immutable history of individual quiz runs."
+    },
+    "/leaderboard/{entryId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public leaderboard entries keyed by {uid}_{mode}, containing zero PII."
+    }
+  }
+}

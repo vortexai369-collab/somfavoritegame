@@ -1,0 +1,277 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidMode(mode) {
+      return mode is string && mode.size() <= 16 && (mode == 'speed' || mode == 'timeAttack' || mode == 'survival');
+    }
+
+    function isValidNickname(name) {
+      return name is string && name.size() >= 1 && name.size() <= 24;
+    }
+
+    function isValidScore(val) {
+      return val is number && val >= 0 && val <= 100000;
+    }
+
+    function isValidSolvedCount(val) {
+      return val is number && val >= 0 && val <= 1000;
+    }
+
+    function isValidAccuracy(val) {
+      return val is number && val >= 0 && val <= 100;
+    }
+
+    function isValidElapsedMs(val) {
+      return val is number && val >= 0 && val <= 36000000;
+    }
+
+    // --- Validation Blueprints (Anti-Update-Gap) ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid',
+          'nickname',
+          'bestSpeedScore',
+          'bestTimeAttackScore',
+          'bestSurvivalScore',
+          'totalSolved',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'nickname',
+          'bestSpeedScore',
+          'bestTimeAttackScore',
+          'bestSurvivalScore',
+          'totalSolved',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isValidNickname(data.nickname)
+        && isValidScore(data.bestSpeedScore)
+        && isValidScore(data.bestTimeAttackScore)
+        && isValidScore(data.bestSurvivalScore)
+        && data.totalSolved is number && data.totalSolved >= 0 && data.totalSolved <= 1000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserRun(data) {
+      return data.keys().hasAll([
+          'uid',
+          'mode',
+          'score',
+          'solvedCount',
+          'accuracy',
+          'elapsedMs',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'mode',
+          'score',
+          'solvedCount',
+          'accuracy',
+          'elapsedMs',
+          'createdAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isValidMode(data.mode)
+        && isValidScore(data.score)
+        && isValidSolvedCount(data.solvedCount)
+        && isValidAccuracy(data.accuracy)
+        && isValidElapsedMs(data.elapsedMs)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.keys().hasAll([
+          'uid',
+          'nickname',
+          'mode',
+          'score',
+          'solvedCount',
+          'accuracy',
+          'elapsedMs',
+          'isPublic',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'nickname',
+          'mode',
+          'score',
+          'solvedCount',
+          'accuracy',
+          'elapsedMs',
+          'isPublic',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isValidNickname(data.nickname)
+        && isValidMode(data.mode)
+        && isValidScore(data.score)
+        && isValidSolvedCount(data.solvedCount)
+        && isValidAccuracy(data.accuracy)
+        && isValidElapsedMs(data.elapsedMs)
+        && data.isPublic is bool
+        && data.isPublic == true
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection: /users/{userId} ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Update nickname
+          incoming().diff(existing()).affectedKeys().hasOnly(['nickname', 'updatedAt'])
+          ||
+          // Action 2: Record new quiz personal stats
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'nickname',
+              'bestSpeedScore',
+              'bestTimeAttackScore',
+              'bestSurvivalScore',
+              'totalSolved',
+              'updatedAt'
+            ])
+            && incoming().bestSpeedScore >= existing().bestSpeedScore
+            && incoming().bestTimeAttackScore >= existing().bestTimeAttackScore
+            && incoming().bestSurvivalScore >= existing().bestSurvivalScore
+            && incoming().totalSolved >= existing().totalSolved
+          )
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(userId) && isOwner(userId);
+
+      // --- Subcollection: /users/{userId}/runs/{runId} ---
+      match /runs/{runId} {
+        allow get: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(runId)
+          && isOwner(userId)
+          && get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+
+        allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(runId)
+          && isOwner(userId)
+          && isValidUserRun(incoming())
+          && incoming().createdAt == request.time
+          && get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+
+        // Run history records are immutable once saved
+        allow update: if false;
+
+        allow delete: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(runId)
+          && isOwner(userId)
+          && get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+      }
+    }
+
+    // --- Collection: /leaderboard/{entryId} ---
+    match /leaderboard/{entryId} {
+      // Public non-PII leaderboard reads
+      allow get: if isValidId(entryId) && resource.data.isPublic == true;
+      allow list: if resource.data.isPublic == true;
+
+      allow create: if isVerifiedUser()
+        && isValidId(entryId)
+        && isValidLeaderboardEntry(incoming())
+        && entryId == request.auth.uid + '_' + incoming().mode
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+
+      allow update: if isVerifiedUser()
+        && isValidId(entryId)
+        && isValidLeaderboardEntry(incoming())
+        && existing().uid == request.auth.uid
+        && incoming().uid == existing().uid
+        && incoming().mode == existing().mode
+        && incoming().isPublic == existing().isPublic
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Update nickname on leaderboard
+          incoming().diff(existing()).affectedKeys().hasOnly(['nickname', 'updatedAt'])
+          ||
+          // Action 2: Record higher (or faster tie-break) personal best score
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'nickname',
+              'score',
+              'solvedCount',
+              'accuracy',
+              'elapsedMs',
+              'updatedAt'
+            ])
+            && (
+              incoming().score > existing().score
+              || (incoming().score == existing().score && incoming().elapsedMs <= existing().elapsedMs)
+            )
+          )
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(entryId) && existing().uid == request.auth.uid;
+    }
+  }
+}
